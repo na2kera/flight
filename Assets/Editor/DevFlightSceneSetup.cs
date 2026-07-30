@@ -100,7 +100,54 @@ public static class DevFlightSceneSetup
         col.size = new Vector3(11f, 2f, 9f);
 
         root.AddComponent<PlaneController>();
+
+        // 発見時のバースト演出(白い閃光+緑の放射レイが機体へ吸い込まれる)
+        var burstSpawner = root.AddComponent<DiscoveryBurstSpawner>();
+        var glowMat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Sprites/Default")), "DevBurstGlow");
+        glowMat.mainTexture = EnsureBurstGlowTexture();
+        EditorUtility.SetDirty(glowMat);
+        var raysMat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Sprites/Default")), "DevBurstRays");
+        raysMat.mainTexture = EnsureBurstRaysTexture();
+        EditorUtility.SetDirty(raysMat);
+        burstSpawner.Bind(glowMat, raysMat);
+
         return root;
+    }
+
+    /// <summary>バースト中心の柔らかい閃光テクスチャを生成して保存する。</summary>
+    private static Texture2D EnsureBurstGlowTexture()
+    {
+        return EnsureGeneratedTexture("BurstGlow", 256, (x, y) =>
+        {
+            float d = Mathf.Sqrt((x - 127.5f) * (x - 127.5f) + (y - 127.5f) * (y - 127.5f)) / 127.5f;
+            return new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - d), 1.8f));
+        });
+    }
+
+    /// <summary>放射状のレイ(スピード線風)テクスチャを生成して保存する。色はマテリアル側で着ける。</summary>
+    private static Texture2D EnsureBurstRaysTexture()
+    {
+        const int rayCount = 18;
+        return EnsureGeneratedTexture("BurstRays", 512, (x, y) =>
+        {
+            float dx = x - 255.5f, dy = y - 255.5f;
+            float d = Mathf.Sqrt(dx * dx + dy * dy) / 255.5f;
+            if (d >= 1f || d < 0.1f) return Color.clear;
+
+            float sector = (Mathf.Atan2(dy, dx) / (2f * Mathf.PI) + 0.5f) * rayCount;
+            int rayIndex = Mathf.FloorToInt(sector);
+            float s = Mathf.Abs(sector - rayIndex - 0.5f) * 2f; // レイ中心0→境界1
+            // レイごとに長さを擬似乱数で変える
+            float rand = Mathf.Abs(Mathf.Sin(rayIndex * 12.9898f) * 43758.5453f) % 1f;
+            float length = 0.55f + 0.45f * rand;
+
+            float across = Mathf.Pow(Mathf.Clamp01(1f - s / 0.4f), 2f);      // 細い針状
+            float fadeIn = Mathf.Clamp01((d - 0.1f) / 0.12f);                // 中心の穴
+            float fadeOut = Mathf.Clamp01((length - d) / (length * 0.4f));   // 先端で消える
+            return new Color(1f, 1f, 1f, across * fadeIn * fadeOut);
+        });
     }
 
     private static void AddPart(GameObject parent, PrimitiveType type, string name,

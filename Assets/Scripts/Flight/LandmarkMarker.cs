@@ -30,13 +30,23 @@ namespace Flight
         private void HandleDiscovered(Landmark lm)
         {
             if (lm != landmark) return;
+            StartCoroutine(ShrinkAndHide());
+        }
+
+        /// <summary>取得したマークは素早く縮んで消える(演出の主役は機体側のバーストに任せる)。</summary>
+        private System.Collections.IEnumerator ShrinkAndHide()
+        {
             if (ringsRoot != null) ringsRoot.SetActive(false);
-            if (discRenderer != null)
+            const float shrinkTime = 0.25f;
+            Vector3 startScale = transform.localScale;
+            float t = 0f;
+            while (t < shrinkTime)
             {
-                var c = discRenderer.material.color;
-                c.a = 0.35f;
-                discRenderer.material.color = c;
+                t += Time.deltaTime;
+                transform.localScale = startScale * Mathf.Max(0f, 1f - t / shrinkTime);
+                yield return null;
             }
+            gameObject.SetActive(false);
         }
 
         private void LateUpdate()
