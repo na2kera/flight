@@ -58,5 +58,9 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
+# 開発中のスクリーンショット(MCPのキャプチャ出力先)
+/Assets/Screenshots/
+/Assets/Screenshots.meta
+
 # macOS
 .DS_Store
