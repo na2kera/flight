@@ -26,6 +26,19 @@ namespace Flight
         [Header("高度制限")]
         [SerializeField] private float minAltitude = 5f;
 
+        [Header("トラックパッド/マウス操作")]
+        [Tooltip("カーソルの画面中央からのずれを仮想スティックにする(行きたい方向を指す操作)")]
+        [SerializeField] private bool enableMouseSteering = true;
+        [Tooltip("画面高さの何割のカーソル移動で最大舵になるか")]
+        [SerializeField] [Range(0.1f, 1f)] private float mouseSteerRadius = 0.35f;
+        [SerializeField] private float mouseDeadZone = 0.08f;
+        [Tooltip("2本指スクロール1ノッチあたりのスロットル変化量")]
+        [SerializeField] private float scrollThrottleStep = 0.02f;
+        [Tooltip("スクロールで加速する向きを反転する(macOSのナチュラルスクロール設定に合わせて調整)")]
+        [SerializeField] private bool invertScrollThrottle;
+
+        private float mouseThrottle; // スクロールで増減する持続スロットル [-1, 1]
+
         private float speed;
         private float yawDeg;
         private float pitchDeg;
@@ -72,8 +85,9 @@ namespace Flight
         }
 
         /// <summary>
-        /// ゲームパッド優先・キーボード補助で入力を読む。
+        /// ゲームパッド優先・トラックパッド(マウス)/キーボード補助で入力を読む。
         /// パッド: 左スティック=姿勢 / 右トリガー=加速 / 左トリガー=減速
+        /// トラックパッド: カーソルで行きたい方向を指す(上=上昇・右=右旋回) / 2本指スクロール=加減速
         /// キーボード: WASD=姿勢(W=機首下げ) / 左Shift=加速 / 左Ctrl=減速
         /// </summary>
         private void ReadInput(out Vector2 stick, out float throttle)
@@ -86,6 +100,24 @@ namespace Flight
             {
                 stick = gp.leftStick.ReadValue();
                 throttle = gp.rightTrigger.ReadValue() - gp.leftTrigger.ReadValue();
+            }
+
+            var mouse = Mouse.current;
+            if (enableMouseSteering && mouse != null && stick == Vector2.zero)
+            {
+                // カーソルの中央からのずれ → 仮想スティック(上に動かすと上昇なのでyは反転)
+                var center = new Vector2(Screen.width, Screen.height) * 0.5f;
+                float radius = Screen.height * mouseSteerRadius;
+                Vector2 offset = (mouse.position.ReadValue() - center) / radius;
+                offset = Vector2.ClampMagnitude(offset, 1f);
+                if (offset.magnitude > mouseDeadZone) stick = new Vector2(offset.x, -offset.y);
+
+                // 2本指スクロールでスロットルを持続的に調整
+                float scrollY = mouse.scroll.ReadValue().y;
+                if (invertScrollThrottle) scrollY = -scrollY;
+                if (Mathf.Abs(scrollY) > 0.01f)
+                    mouseThrottle = Mathf.Clamp(mouseThrottle + scrollY * scrollThrottleStep, -1f, 1f);
+                if (throttle == 0f) throttle = mouseThrottle;
             }
 
             var kb = Keyboard.current;
