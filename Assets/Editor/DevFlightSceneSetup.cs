@@ -79,6 +79,19 @@ public static class DevFlightSceneSetup
         AddPart(root, PrimitiveType.Sphere, "Nose",
             new Vector3(0f, 0f, 4.1f), Vector3.zero, new Vector3(1.1f, 1.1f, 0.8f), accent);
 
+        // 飛行機雲(機体後方下部から伸ばす)
+        var contrail = new GameObject("Contrail");
+        contrail.transform.SetParent(root.transform, false);
+        contrail.transform.localPosition = new Vector3(0f, -0.3f, -4f);
+        var trailRenderer = contrail.AddComponent<TrailRenderer>();
+        var contrailMat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Sprites/Default")), "DevContrail");
+        // 白い芯+柔らかい縁(横方向のみフェードするテクスチャ)。既存マテリアルにも反映されるよう毎回設定
+        contrailMat.mainTexture = EnsureContrailTexture();
+        EditorUtility.SetDirty(contrailMat);
+        trailRenderer.sharedMaterial = contrailMat;
+        contrail.AddComponent<PlaneContrail>();
+
         var rb = root.AddComponent<Rigidbody>();
         rb.isKinematic = true;
         rb.useGravity = false;
@@ -129,6 +142,46 @@ public static class DevFlightSceneSetup
 
     private static Material MakeMaterial(string name, Color color)
     {
+        var mat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Universal Render Pipeline/Lit")), name);
+        mat.color = color;
+        return mat;
+    }
+
+    /// <summary>
+    /// 飛行機雲用のテクスチャを生成して保存する(横方向=幅方向だけ中心から縁へアルファが落ちる白)。
+    /// </summary>
+    private static Texture2D EnsureContrailTexture()
+    {
+        const string dir = "Assets/Textures/Dev";
+        const string path = dir + "/ContrailCross.png";
+        var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (existing != null) return existing;
+
+        if (!AssetDatabase.IsValidFolder("Assets/Textures"))
+            AssetDatabase.CreateFolder("Assets", "Textures");
+        if (!AssetDatabase.IsValidFolder(dir))
+            AssetDatabase.CreateFolder("Assets/Textures", "Dev");
+
+        const int height = 64;
+        var tex = new Texture2D(4, height, TextureFormat.RGBA32, false);
+        for (int y = 0; y < height; y++)
+        {
+            float t = Mathf.Abs(y - (height - 1) * 0.5f) / ((height - 1) * 0.5f); // 中心0→縁1
+            float a = Mathf.Pow(1f - t, 1.5f);
+            var c = new Color(1f, 1f, 1f, a);
+            for (int x = 0; x < 4; x++) tex.SetPixel(x, y, c);
+        }
+        tex.Apply();
+        System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(path);
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    /// <summary>マテリアルをアセットとして保存する。既存があればそれを再利用する。</summary>
+    private static Material SaveMaterialAsset(System.Func<Material> factory, string name)
+    {
         if (!AssetDatabase.IsValidFolder("Assets/Materials"))
             AssetDatabase.CreateFolder("Assets", "Materials");
         if (!AssetDatabase.IsValidFolder(MaterialDir))
@@ -136,13 +189,9 @@ public static class DevFlightSceneSetup
 
         string path = $"{MaterialDir}/{name}.mat";
         var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (existing != null)
-        {
-            existing.color = color;
-            return existing;
-        }
+        if (existing != null) return existing;
 
-        var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
+        var mat = factory();
         AssetDatabase.CreateAsset(mat, path);
         return mat;
     }

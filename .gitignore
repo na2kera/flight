@@ -62,5 +62,9 @@ crashlytics-build.properties
 /Assets/Screenshots/
 /Assets/Screenshots.meta
 
+# PLATEAU都市モデル入りの別シーン(223MB級) — Flight/Devメニューのインポートで再生成できる
+/Assets/Scenes/CityMiniTokyo.unity
+/Assets/Scenes/CityMiniTokyo.unity.meta
+
 # macOS
 .DS_Store

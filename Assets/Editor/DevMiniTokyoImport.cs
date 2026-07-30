@@ -8,7 +8,9 @@ using PLATEAU.Geometries;
 using PLATEAU.Native;
 using PLATEAU.Util;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 技術検証用: PLATEAU SDK同梱のミニ東京テストデータを現在のシーンにインポートする開発メニュー。
@@ -58,11 +60,47 @@ public static class DevMiniTokyoImport
         try
         {
             await CityImporter.ImportAsync(conf, new DummyProgressDisplay(), CancellationToken.None);
-            Debug.Log("[DevMiniTokyoImport] インポート完了");
+            MoveCityToSeparateScene();
+            Debug.Log("[DevMiniTokyoImport] インポート完了(都市は別シーンに分離済み)");
         }
         catch (System.Exception e)
         {
             Debug.LogError($"[DevMiniTokyoImport] インポート失敗: {e}");
         }
+    }
+
+    /// <summary>
+    /// 都市モデルを別シーン(CityMiniTokyo)へ移動する。
+    /// 都市はシーンに埋め込まれると223MB級になりGitHubの100MB制限を超えるため、
+    /// gitignore済みの別シーンに隔離してメインシーンを軽量に保つ。
+    /// </summary>
+    [MenuItem("Flight/Dev/Move City To Separate Scene")]
+    public static void MoveCityToSeparateScene()
+    {
+        const string cityScenePath = "Assets/Scenes/CityMiniTokyo.unity";
+        var mainScene = EditorSceneManager.GetActiveScene();
+
+        var cityScene = EditorSceneManager.GetSceneByPath(cityScenePath);
+        if (!cityScene.isLoaded)
+        {
+            cityScene = File.Exists(cityScenePath)
+                ? EditorSceneManager.OpenScene(cityScenePath, OpenSceneMode.Additive)
+                : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        }
+
+        foreach (var name in new[] { "TestDataTokyoMini", "CoroutineDispatcher" })
+        {
+            var go = GameObject.Find(name);
+            if (go != null && go.scene == mainScene)
+                SceneManager.MoveGameObjectToScene(go, cityScene);
+        }
+
+        EditorSceneManager.SetActiveScene(mainScene);
+        if (string.IsNullOrEmpty(cityScene.path))
+            EditorSceneManager.SaveScene(cityScene, cityScenePath);
+        else
+            EditorSceneManager.SaveScene(cityScene);
+        EditorSceneManager.SaveScene(mainScene);
+        Debug.Log("[DevMiniTokyoImport] 都市をCityMiniTokyoシーンへ分離しました");
     }
 }
