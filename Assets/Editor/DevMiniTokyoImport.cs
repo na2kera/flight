@@ -27,6 +27,10 @@ public static class DevMiniTokyoImport
             return;
         }
 
+        // 再実行時に都市が重複しないよう、既存のインポート結果を削除する
+        var existing = GameObject.Find("TestDataTokyoMini");
+        if (existing != null) Object.DestroyImmediate(existing);
+
         var datasetSourceConfig = new DatasetSourceConfigLocal(srcPath);
         var gridCodes = GridCodeList.CreateFromGridCodesStr(
             new[] { "53394525", "53392546", "53392547", "533925" });
