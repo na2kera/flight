@@ -12,6 +12,9 @@
 # PLATEAU SDK tarball (~800MB) — LocalPackages/README.md の手順で取得する
 /LocalPackages/*.tgz
 
+# PLATEAU SDK 埋め込みパッケージ(1.3GB) — LocalPackages/README.md のパッチ手順で再生成する
+/Packages/com.synesthesias.plateau-unity-sdk/
+
 # IDE
 .vs/
 .vscode/
