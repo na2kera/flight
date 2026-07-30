@@ -130,14 +130,90 @@ public static class DevFlightSceneSetup
         var lm = go.AddComponent<Landmark>();
         lm.Initialize(name, desc);
 
-        // 目印の球(iポイント風)
-        var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        marker.name = "Marker";
-        Object.DestroyImmediate(marker.GetComponent<Collider>());
-        marker.transform.SetParent(go.transform, false);
-        marker.transform.localScale = Vector3.one * 30f;
-        marker.GetComponent<Renderer>().sharedMaterial =
-            MakeMaterial("DevLandmark", new Color(1f, 0.85f, 0.1f));
+        // iポイント風マーカー(ペラペラの円盤ビルボード+波紋リング)
+        var billboard = new GameObject("Marker");
+        billboard.transform.SetParent(go.transform, false);
+        var marker = billboard.AddComponent<LandmarkMarker>();
+
+        var disc = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        disc.name = "Disc";
+        Object.DestroyImmediate(disc.GetComponent<Collider>());
+        disc.transform.SetParent(billboard.transform, false);
+        disc.transform.localScale = Vector3.one * 28f;
+        var discMat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Sprites/Default")), "DevIPointDisc");
+        discMat.mainTexture = EnsureIPointDiscTexture();
+        EditorUtility.SetDirty(discMat);
+        disc.GetComponent<Renderer>().sharedMaterial = discMat;
+
+        var ringsRoot = new GameObject("Rings");
+        ringsRoot.transform.SetParent(billboard.transform, false);
+        var ringMat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Sprites/Default")), "DevIPointRing");
+        ringMat.mainTexture = EnsureIPointRingTexture();
+        ringMat.color = new Color(0.25f, 0.55f, 1f, 0.85f);
+        EditorUtility.SetDirty(ringMat);
+        for (int i = 0; i < 3; i++)
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            ring.name = $"Ring{i}";
+            Object.DestroyImmediate(ring.GetComponent<Collider>());
+            ring.transform.SetParent(ringsRoot.transform, false);
+            // ディスクより少し奥に重ねる(ビルボードの向き基準でカメラから見て背面側)
+            ring.transform.localPosition = new Vector3(0f, 0f, 0.5f + 0.1f * i);
+            ring.GetComponent<Renderer>().sharedMaterial = ringMat;
+            var ripple = ring.AddComponent<RingRipple>();
+            ripple.SetPhase(i / 3f);
+        }
+
+        marker.Bind(disc.GetComponent<Renderer>(), ringsRoot);
+    }
+
+    /// <summary>iポイントの円盤テクスチャ(白い円盤+緑のiマーク)を生成して保存する。</summary>
+    private static Texture2D EnsureIPointDiscTexture()
+    {
+        return EnsureGeneratedTexture("IPointDisc", 512, (x, y) =>
+        {
+            const float cx = 255.5f, cy = 255.5f, discR = 235f;
+            float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            float alpha = Mathf.Clamp01((discR - d) / 3f);
+            if (alpha <= 0f) return Color.clear;
+
+            var green = new Color(0.05f, 0.47f, 0.33f, 1f);
+            var rim = new Color(0.72f, 0.87f, 0.82f, 1f);
+            Color c = Color.white;
+
+            // 縁の淡いリム
+            if (d > discR - 14f && d < discR - 3f) c = rim;
+
+            // 「i」のドット(上の丸)
+            float dotD = Mathf.Sqrt((x - 256f) * (x - 256f) + (y - 352f) * (y - 352f));
+            bool glyph = dotD < 42f;
+            // 幹(縦棒)
+            glyph |= x > 219f && x < 293f && y > 140f && y < 302f;
+            // 上のセリフ(左に張り出し)
+            glyph |= x > 182f && x < 293f && y > 268f && y < 302f;
+            // 下のセリフ(ベース)
+            glyph |= x > 188f && x < 324f && y > 140f && y < 176f;
+            if (glyph) c = green;
+
+            c.a = alpha;
+            return c;
+        });
+    }
+
+    /// <summary>iポイントの波紋リングテクスチャ(二重円、白。色はマテリアルで着ける)を生成して保存する。</summary>
+    private static Texture2D EnsureIPointRingTexture()
+    {
+        return EnsureGeneratedTexture("IPointRing", 512, (x, y) =>
+        {
+            const float cx = 255.5f, cy = 255.5f;
+            float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            float outer = Mathf.Clamp01(1f - Mathf.Abs(d - 200f) / 16f);
+            float inner = Mathf.Clamp01(1f - Mathf.Abs(d - 158f) / 8f) * 0.8f;
+            float a = Mathf.Max(outer, inner);
+            return new Color(1f, 1f, 1f, a);
+        });
     }
 
     private static Material MakeMaterial(string name, Color color)
@@ -153,8 +229,18 @@ public static class DevFlightSceneSetup
     /// </summary>
     private static Texture2D EnsureContrailTexture()
     {
+        return EnsureGeneratedTexture("ContrailCross", 64, (x, y) =>
+        {
+            float t = Mathf.Abs(y - 31.5f) / 31.5f; // 中心0→縁1
+            return new Color(1f, 1f, 1f, Mathf.Pow(1f - t, 1.5f));
+        });
+    }
+
+    /// <summary>ピクセル関数からテクスチャを生成してPNGとして保存する。既存があればそれを再利用する。</summary>
+    private static Texture2D EnsureGeneratedTexture(string name, int size, System.Func<int, int, Color> pixel)
+    {
         const string dir = "Assets/Textures/Dev";
-        const string path = dir + "/ContrailCross.png";
+        string path = $"{dir}/{name}.png";
         var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         if (existing != null) return existing;
 
@@ -163,15 +249,10 @@ public static class DevFlightSceneSetup
         if (!AssetDatabase.IsValidFolder(dir))
             AssetDatabase.CreateFolder("Assets/Textures", "Dev");
 
-        const int height = 64;
-        var tex = new Texture2D(4, height, TextureFormat.RGBA32, false);
-        for (int y = 0; y < height; y++)
-        {
-            float t = Mathf.Abs(y - (height - 1) * 0.5f) / ((height - 1) * 0.5f); // 中心0→縁1
-            float a = Mathf.Pow(1f - t, 1.5f);
-            var c = new Color(1f, 1f, 1f, a);
-            for (int x = 0; x < 4; x++) tex.SetPixel(x, y, c);
-        }
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                tex.SetPixel(x, y, pixel(x, y));
         tex.Apply();
         System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
