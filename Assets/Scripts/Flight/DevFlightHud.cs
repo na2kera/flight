@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Flight
@@ -12,8 +13,13 @@ namespace Flight
 
         private float smoothedDt;
         private int discoveredCount;
-        private string toast;
-        private float toastUntil;
+
+        // 発見バナー(本家風: 緑の地名バー+白い説明パネル)
+        private Landmark bannerLandmark;
+        private float bannerShownAt = -100f;
+        private const float BannerDuration = 5.5f;
+        private const float BannerSlideTime = 0.3f;
+        private readonly Dictionary<Color, Texture2D> solidTexCache = new Dictionary<Color, Texture2D>();
 
         private float statStartTime;
         private int frames;
@@ -39,8 +45,8 @@ namespace Flight
         private void HandleDiscovered(Landmark lm)
         {
             discoveredCount++;
-            toast = $"発見! {lm.DisplayName}";
-            toastUntil = Time.time + 4f;
+            bannerLandmark = lm;
+            bannerShownAt = Time.time;
         }
 
         private void Update()
@@ -74,11 +80,67 @@ namespace Flight
             // クロスヘア(中央の点)
             GUI.Label(new Rect(Screen.width / 2f - 10, Screen.height / 2f - 12, 20, 24), "・", style);
 
-            if (Time.time < toastUntil)
+            DrawDiscoveryBanner();
+        }
+
+        /// <summary>本家風の発見バナー(画面左下: 緑の地名バー+白い説明パネル)を描く。</summary>
+        private void DrawDiscoveryBanner()
+        {
+            if (bannerLandmark == null) return;
+            float bt = Time.time - bannerShownAt;
+            if (bt > BannerDuration) return;
+
+            // スライドイン/アウト
+            float slideIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(bt / BannerSlideTime));
+            float slideOut = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((BannerDuration - bt) / BannerSlideTime));
+            float slide = Mathf.Min(slideIn, slideOut);
+            float x = Mathf.Lerp(-620f, 20f, slide);
+            float h = Screen.height;
+
+            // 地名バー(緑)
+            var barRect = new Rect(x, h - 175f, 480f, 46f);
+            GUI.DrawTexture(barRect, SolidTex(new Color(0.10f, 0.52f, 0.30f, 0.95f)));
+
+            // iアイコン(白い角丸風の四角+緑のi)
+            var iconRect = new Rect(x + 8f, h - 169f, 34f, 34f);
+            GUI.DrawTexture(iconRect, SolidTex(new Color(0.97f, 0.97f, 0.95f, 1f)));
+            var iconStyle = new GUIStyle(GUI.skin.label)
             {
-                var toastStyle = new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-                GUI.Box(new Rect(Screen.width / 2f - 200, Screen.height * 0.2f, 400, 44), toast, toastStyle);
+                fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
+            };
+            iconStyle.normal.textColor = new Color(0.05f, 0.47f, 0.33f);
+            GUI.Label(iconRect, "i", iconStyle);
+
+            var nameStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft,
+            };
+            nameStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(x + 52f, h - 175f, 420f, 46f), bannerLandmark.DisplayName, nameStyle);
+
+            // 説明パネル(白)
+            if (!string.IsNullOrEmpty(bannerLandmark.Description))
+            {
+                var descRect = new Rect(x + 24f, h - 122f, 540f, 44f);
+                GUI.DrawTexture(descRect, SolidTex(new Color(0.97f, 0.97f, 0.97f, 0.92f)));
+                var descStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 15, alignment = TextAnchor.MiddleLeft,
+                };
+                descStyle.normal.textColor = new Color(0.15f, 0.15f, 0.15f);
+                GUI.Label(new Rect(x + 38f, h - 122f, 520f, 44f), bannerLandmark.Description, descStyle);
             }
+        }
+
+        /// <summary>単色テクスチャをキャッシュしつつ返す(OnGUIの矩形塗りつぶし用)。</summary>
+        private Texture2D SolidTex(Color color)
+        {
+            if (solidTexCache.TryGetValue(color, out var tex) && tex != null) return tex;
+            tex = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            tex.SetPixel(0, 0, color);
+            tex.Apply();
+            solidTexCache[color] = tex;
+            return tex;
         }
     }
 }

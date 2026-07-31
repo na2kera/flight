@@ -10,13 +10,15 @@ namespace Flight
     {
         [SerializeField] private Renderer discRenderer;
         [SerializeField] private GameObject ringsRoot;
+        [SerializeField] private Material dissolveGlowMaterial;
 
         private Landmark landmark;
 
-        public void Bind(Renderer disc, GameObject rings)
+        public void Bind(Renderer disc, GameObject rings, Material dissolveGlow)
         {
             discRenderer = disc;
             ringsRoot = rings;
+            dissolveGlowMaterial = dissolveGlow;
         }
 
         private void Awake()
@@ -30,14 +32,22 @@ namespace Flight
         private void HandleDiscovered(Landmark lm)
         {
             if (lm != landmark) return;
+
+            // 光に包まれて溶ける+緑のスパークルが散る(本家の取得演出風)
+            if (dissolveGlowMaterial != null)
+            {
+                float markerScale = discRenderer != null ? discRenderer.transform.localScale.x : 28f;
+                MarkerDissolveEffect.Spawn(transform.position, dissolveGlowMaterial, markerScale);
+            }
+
             StartCoroutine(ShrinkAndHide());
         }
 
-        /// <summary>取得したマークは素早く縮んで消える(演出の主役は機体側のバーストに任せる)。</summary>
+        /// <summary>マーク本体は光に紛れて素早く縮んで消える。</summary>
         private System.Collections.IEnumerator ShrinkAndHide()
         {
             if (ringsRoot != null) ringsRoot.SetActive(false);
-            const float shrinkTime = 0.25f;
+            const float shrinkTime = 0.15f;
             Vector3 startScale = transform.localScale;
             float t = 0f;
             while (t < shrinkTime)

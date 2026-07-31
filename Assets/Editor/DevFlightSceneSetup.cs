@@ -213,7 +213,11 @@ public static class DevFlightSceneSetup
             ripple.SetPhase(i / 3f);
         }
 
-        marker.Bind(disc.GetComponent<Renderer>(), ringsRoot);
+        // 取得時の溶解グローは機体バーストと同じグローテクスチャを使い回す
+        var dissolveGlowMat = SaveMaterialAsset(
+            () => new Material(Shader.Find("Sprites/Default")), "DevBurstGlow");
+        dissolveGlowMat.mainTexture = EnsureBurstGlowTexture();
+        marker.Bind(disc.GetComponent<Renderer>(), ringsRoot, dissolveGlowMat);
     }
 
     /// <summary>iポイントの円盤テクスチャ(白い円盤+緑のiマーク)を生成して保存する。</summary>
