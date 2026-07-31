@@ -164,7 +164,7 @@ public static class DevFlightSceneSetup
         part.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
-    private static void CreateLandmark(Transform parent, string name, string desc, Vector3 position)
+    public static void CreateLandmark(Transform parent, string name, string desc, Vector3 position)
     {
         var go = new GameObject($"Landmark_{name}");
         go.transform.SetParent(parent, false);
@@ -267,7 +267,7 @@ public static class DevFlightSceneSetup
         });
     }
 
-    private static Material MakeMaterial(string name, Color color)
+    public static Material MakeMaterial(string name, Color color)
     {
         var mat = SaveMaterialAsset(
             () => new Material(Shader.Find("Universal Render Pipeline/Lit")), name);

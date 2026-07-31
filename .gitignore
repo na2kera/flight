@@ -12,6 +12,9 @@
 # PLATEAU SDK tarball (~800MB) — LocalPackages/README.md の手順で取得する
 /LocalPackages/*.tgz
 
+# PLATEAU CityGMLの元データ(数GB) — G空間情報センターから再取得できる
+/LocalPackages/CityGML/
+
 # PLATEAU SDK 埋め込みパッケージ(1.3GB) — LocalPackages/README.md のパッチ手順で再生成する
 /Packages/com.synesthesias.plateau-unity-sdk/
 
@@ -65,6 +68,8 @@ crashlytics-build.properties
 # PLATEAU都市モデル入りの別シーン(223MB級) — Flight/Devメニューのインポートで再生成できる
 /Assets/Scenes/CityMiniTokyo.unity
 /Assets/Scenes/CityMiniTokyo.unity.meta
+/Assets/Scenes/CityTokyoWaterfront.unity
+/Assets/Scenes/CityTokyoWaterfront.unity.meta
 
 # macOS
 .DS_Store
