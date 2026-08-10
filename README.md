@@ -72,7 +72,7 @@ unzip -q 13108_koto-ku_pref_2025_citygml_1_op.zip -d 13108_koto-ku_pref_2025_cit
 
 1. **Flight → Dev → Import Tokyo Waterfront (Server)** — 臨海部の範囲だけを選んでインポート(20〜30分)。
    完了すると都市は `CityTokyoWaterfront` シーン(Git管理外)へ自動分離されます
-2. **Flight → Dev → Setup Waterfront Flight Scene** — 海面・機体・ランドマーク(レインボーブリッジ/フジテレビ/豊洲市場/東京ビッグサイト)を配置
+2. **Flight → Dev → Setup Waterfront Flight Scene** — 海面・機体・ランドマーク(レインボーブリッジ/フジテレビ/豊洲市場/東京ビッグサイトなど臨海部の20箇所)を配置
 
 ## 起動(プレイ)
 
